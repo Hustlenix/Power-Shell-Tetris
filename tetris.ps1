@@ -5,7 +5,6 @@ if ([Console]::WindowWidth -lt 76 -or [Console]::WindowHeight -lt 25) {
     return
 }
 
-# --- Paths & Persistence ---
 $script:SaveDir      = Join-Path $HOME ".ps-tetris"
 $script:SettingsPath = Join-Path $script:SaveDir "settings.json"
 $script:ScoresPath   = Join-Path $script:SaveDir "highscores.json"
@@ -14,8 +13,8 @@ $script:DefaultSettings = @{
     StartLevel  = 1
     GhostPiece  = $true
     ShowGrid    = $true
-    BlockStyle  = "Solid"   # Solid, Brackets, Hash, Blocks
-    LockDelayMs = 500       # 0, 300, 500, 750
+    BlockStyle  = "Solid"
+    LockDelayMs = 500
     Sound       = $true
 }
 
@@ -71,7 +70,6 @@ function Save-HighScores {
 $script:Settings   = Load-Settings
 $script:HighScores = Load-HighScores
 
-# --- Async Sound Engine (Windows Console.Beep via Background Runspace) ---
 $script:IsWin = ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows)
 $script:SoundQueue = New-Object 'System.Collections.Concurrent.ConcurrentQueue[int[]]'
 $script:SoundState = [hashtable]::Synchronized(@{ Stop = $false })
@@ -137,31 +135,30 @@ function Play-SFX([string]$type) {
     }
 }
 
-# --- Constants, Colors & Tetromino Definitions ---
 $script:BoardW = 10
 $script:BoardH = 20
 $script:BoardX = 18
 $script:BoardY = 1
 
 $script:Colors = @(
-    [ConsoleColor]::Black,      # 0: Empty
-    [ConsoleColor]::Cyan,       # 1: I
-    [ConsoleColor]::Yellow,     # 2: O
-    [ConsoleColor]::Magenta,    # 3: T
-    [ConsoleColor]::Green,      # 4: S
-    [ConsoleColor]::Red,        # 5: Z
-    [ConsoleColor]::Blue,       # 6: J
-    [ConsoleColor]::DarkYellow  # 7: L
+    [ConsoleColor]::Black,
+    [ConsoleColor]::Cyan,
+    [ConsoleColor]::Yellow,
+    [ConsoleColor]::Magenta,
+    [ConsoleColor]::Green,
+    [ConsoleColor]::Red,
+    [ConsoleColor]::Blue,
+    [ConsoleColor]::DarkYellow
 )
 
 $shapeDefs = @(
-    @("....", "1111", "....", "...."), # 0: I
-    @("22",   "22"),                   # 1: O
-    @(".3.",  "333",  "..."),          # 2: T
-    @(".44",  "44.",  "..."),          # 3: S
-    @("55.",  ".55",  "..."),          # 4: Z
-    @("6..",  "666",  "..."),          # 5: J
-    @("..7",  "777",  "...")           # 6: L
+    @("....", "1111", "....", "...."),
+    @("22",   "22"),
+    @(".3.",  "333",  "..."),
+    @(".44",  "44.",  "..."),
+    @("55.",  ".55",  "..."),
+    @("6..",  "666",  "..."),
+    @("..7",  "777",  "...")
 )
 
 function ConvertTo-ShapeMatrix([string[]]$rows) {
@@ -183,19 +180,18 @@ foreach ($def in $shapeDefs) {
     $script:Shapes += ,(ConvertTo-ShapeMatrix $def)
 }
 
-# SRS Kick Tables (dx, dy where +dy is DOWN in grid coords)
 $script:KicksJLSTZ = @(
-    @(@(0,0), @(-1,0), @(-1,-1), @(0, 2), @(-1, 2)), # 0 -> 1
-    @(@(0,0), @( 1,0), @( 1, 1), @(0,-2), @( 1,-2)), # 1 -> 2
-    @(@(0,0), @( 1,0), @( 1,-1), @(0, 2), @( 1, 2)), # 2 -> 3
-    @(@(0,0), @(-1,0), @(-1, 1), @(0,-2), @(-1,-2))  # 3 -> 0
+    @(@(0,0), @(-1,0), @(-1,-1), @(0, 2), @(-1, 2)),
+    @(@(0,0), @( 1,0), @( 1, 1), @(0,-2), @( 1,-2)),
+    @(@(0,0), @( 1,0), @( 1,-1), @(0, 2), @( 1, 2)),
+    @(@(0,0), @(-1,0), @(-1, 1), @(0,-2), @(-1,-2))
 )
 
 $script:KicksI = @(
-    @(@(0,0), @(-2,0), @( 1,0), @(-2, 1), @( 1,-2)), # 0 -> 1
-    @(@(0,0), @(-1,0), @( 2,0), @(-1,-2), @( 2, 1)), # 1 -> 2
-    @(@(0,0), @( 2,0), @(-1,0), @( 2,-1), @(-1, 2)), # 2 -> 3
-    @(@(0,0), @( 1,0), @(-2,0), @( 1, 2), @(-2,-1))  # 3 -> 0
+    @(@(0,0), @(-2,0), @( 1,0), @(-2, 1), @( 1,-2)),
+    @(@(0,0), @(-1,0), @( 2,0), @(-1,-2), @( 2, 1)),
+    @(@(0,0), @( 2,0), @(-1,0), @( 2,-1), @(-1, 2)),
+    @(@(0,0), @( 1,0), @(-2,0), @( 1, 2), @(-2,-1))
 )
 
 function Get-SrsKicks([int]$pieceIdx, [int]$oldRot, [int]$newRot) {
@@ -234,7 +230,6 @@ function Rotate-ShapeCCW([int[,]]$shape) {
     return ,$res
 }
 
-# --- Drawing Helpers ---
 function Write-At([int]$x, [int]$y, [string]$text, [ConsoleColor]$fg = [ConsoleColor]::Gray, [ConsoleColor]$bg = [ConsoleColor]::Black) {
     if ($x -lt 0 -or $y -lt 0 -or $y -ge [Console]::WindowHeight) { return }
     [Console]::SetCursorPosition($x, $y)
@@ -262,7 +257,7 @@ function Draw-Block([int]$x, [int]$y, [int]$colorIdx) {
     switch ($script:Settings.BlockStyle) {
         "Solid"    { Write-At $x $y "  " $col $col }
         "Brackets" { Write-At $x $y "[]" $col ([ConsoleColor]::Black) }
-        "Hash"     { Write-At $x $y "##" $col ([ConsoleColor]::Black) }
+        "Hash"     { Write-At $x $y "[]" $col ([ConsoleColor]::Black) }
         "Blocks"   {
             $ch = ([char]0x2588).ToString()
             Write-At $x $y ($ch + $ch) $col ([ConsoleColor]::Black)
@@ -290,9 +285,9 @@ function Draw-MiniPiece([int]$pieceIdx, [int]$ix, [int]$iy, [bool]$dimmed = $fal
     $shape = $script:Shapes[$pieceIdx]
     $n = $shape.GetLength(0)
     $xOff = switch ($pieceIdx) {
-        0 { 0 } # I (4 wide)
-        1 { 2 } # O (2 wide)
-        default { 1 } # 3 wide
+        0 { 0 }
+        1 { 2 }
+        default { 1 }
     }
 
     for ($r = 0; $r -lt $n; $r++) {
@@ -319,7 +314,6 @@ function Format-Duration([double]$sec) {
     return ("{0:00}:{1:00}" -f [int]$ts.TotalMinutes, $ts.Seconds)
 }
 
-# --- Game Logic Helpers ---
 function Get-NextBagPiece {
     if ($script:Bag.Count -eq 0) {
         $script:Bag = @(0..6 | Get-Random -Count 7)
@@ -373,10 +367,10 @@ function Test-TSpin {
     if ($count -lt 3) { return "None" }
 
     $frontPairs = @(
-        @(0, 1), # rot 0: top corners
-        @(1, 3), # rot 1: right corners
-        @(2, 3), # rot 2: bottom corners
-        @(0, 2)  # rot 3: left corners
+        @(0, 1),
+        @(1, 3),
+        @(2, 3),
+        @(0, 2)
     )
     $fp = $frontPairs[$script:RotState]
     if (($filled[$fp[0]] -eq 1 -and $filled[$fp[1]] -eq 1) -or $script:LastKickIdx -eq 4) {
@@ -418,7 +412,6 @@ function Draw-GameLayout {
     [Console]::BackgroundColor = [ConsoleColor]::Black
     [Console]::Clear()
 
-    # Left Sidebar: Hold + Stats + Event Callout
     Draw-Box 2 1 14 6 ([ConsoleColor]::DarkCyan) ([ConsoleColor]::Black) " HOLD [C] "
 
     Write-At 2 8  "SCORE:" ([ConsoleColor]::Gray)
@@ -426,14 +419,12 @@ function Draw-GameLayout {
 
     Draw-Box 2 18 14 4 ([ConsoleColor]::DarkGray) ([ConsoleColor]::Black)
 
-    # Center Board Frame
     Draw-Box $script:BoardX $script:BoardY (($script:BoardW * 2) + 2) ($script:BoardH + 2) ([ConsoleColor]::White) ([ConsoleColor]::Black)
 
     $modeLabel = ("  " + $script:Mode.ToUpper() + " MODE  ")
     $mx = $script:BoardX + [Math]::Floor((($script:BoardW * 2 + 2) - $modeLabel.Length) / 2)
     Write-At $mx 23 $modeLabel ([ConsoleColor]::Cyan) ([ConsoleColor]::Black)
 
-    # Right Sidebar: Next 3 Queue + Controls
     Draw-Box 42 1 12 14 ([ConsoleColor]::DarkCyan) ([ConsoleColor]::Black) " NEXT "
     Write-At 42 6  "+----------+" ([ConsoleColor]::DarkGray)
     Write-At 42 10 "+----------+" ([ConsoleColor]::DarkGray)
@@ -448,15 +439,12 @@ function Draw-GameLayout {
 }
 
 function Draw-GameSidebar {
-    # Hold Piece
     Draw-MiniPiece $script:HoldIdx 4 3 (-not $script:CanHold)
 
-    # Next 3 Queue
     Draw-MiniPiece $script:NextQueue[0] 44 3  $false
     Draw-MiniPiece $script:NextQueue[1] 44 7  $false
     Draw-MiniPiece $script:NextQueue[2] 44 11 $false
 
-    # Left Stats
     Write-At 3 9  ("{0,-11}" -f $script:Score) ([ConsoleColor]::Yellow)
     Write-At 3 11 ("{0,-11}" -f $script:BestScore) ([ConsoleColor]::DarkYellow)
 
@@ -589,7 +577,6 @@ function Lock-ActivePiece {
         }
     }
 
-    # Check full lines
     $fullRows = @()
     for ($r = 0; $r -lt $script:BoardH; $r++) {
         $full = $true
@@ -601,12 +588,10 @@ function Lock-ActivePiece {
 
     $cleared = $fullRows.Count
     if ($cleared -gt 0) {
-        # Render locked piece first, then flash rows
         $script:CurShape = $null
         Draw-Board
         Flash-ClearedRows $fullRows
 
-        # Collapse rows
         for ($idx = 0; $idx -lt $fullRows.Count; $idx++) {
             $row = $fullRows[$idx]
             for ($rr = $row; $rr -gt 0; $rr--) {
@@ -729,7 +714,7 @@ function Spawn-Piece([int]$forcedIdx = -1) {
 }
 
 function Try-Rotate([bool]$cw) {
-    if ($script:CurIdx -eq 1) { return $false } # O-piece doesn't rotate
+    if ($script:CurIdx -eq 1) { return $false }
     $oldRot = $script:RotState
     $newRot = if ($cw) { ($oldRot + 1) % 4 } else { ($oldRot + 3) % 4 }
     $rotShape = if ($cw) { Rotate-ShapeCW $script:CurShape } else { Rotate-ShapeCCW $script:CurShape }
@@ -784,11 +769,7 @@ function Init-Game([string]$mode) {
 
     $script:BestScore = 0
     if ($script:HighScores.ContainsKey($mode) -and $script:HighScores[$mode].Count -gt 0) {
-        if ($mode -eq "Sprint") {
-            $script:BestScore = $script:HighScores[$mode][0].Score
-        } else {
-            $script:BestScore = $script:HighScores[$mode][0].Score
-        }
+        $script:BestScore = $script:HighScores[$mode][0].Score
     }
 
     $script:GameWatch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -797,18 +778,17 @@ function Init-Game([string]$mode) {
     Draw-Board
 }
 
-# --- Pause Menu ---
 function Show-PauseMenu {
     $script:GameWatch.Stop()
     $items = @("Resume Game", "Restart Mode", "Settings", "Quit to Main Menu")
     $sel = 0
 
     $drawPause = {
-        Draw-Box 20 7 18 10 ([ConsoleColor]::Yellow) ([ConsoleColor]::DarkBlue) " PAUSED "
+        Draw-Box 19 7 20 10 ([ConsoleColor]::Yellow) ([ConsoleColor]::DarkBlue) " PAUSED "
         for ($i = 0; $i -lt $items.Count; $i++) {
             $prefix = if ($i -eq $sel) { "> " } else { "  " }
             $fg = if ($i -eq $sel) { [ConsoleColor]::Yellow } else { [ConsoleColor]::White }
-            Write-At 21 (9 + $i * 2) ($prefix + $items[$i].PadRight(14)) $fg ([ConsoleColor]::DarkBlue)
+            Write-At 20 (9 + $i * 2) ($prefix + $items[$i].PadRight(16)) $fg ([ConsoleColor]::DarkBlue)
         }
     }
 
@@ -827,8 +807,12 @@ function Show-PauseMenu {
                 & $drawPause
             }
             { $_ -in [ConsoleKey]::P, [ConsoleKey]::Escape } {
-                $sel = 0
-                break
+                Reset-PrevBuffer
+                Draw-GameLayout
+                Draw-GameSidebar
+                Draw-Board
+                $script:GameWatch.Start()
+                return "Resume"
             }
             { $_ -in [ConsoleKey]::Enter, [ConsoleKey]::Spacebar } {
                 Play-SFX "MenuOk"
@@ -854,18 +838,9 @@ function Show-PauseMenu {
                 }
             }
         }
-        if ($k.Key -in @([ConsoleKey]::P, [ConsoleKey]::Escape)) {
-            Reset-PrevBuffer
-            Draw-GameLayout
-            Draw-GameSidebar
-            Draw-Board
-            $script:GameWatch.Start()
-            return "Resume"
-        }
     }
 }
 
-# --- High Score Qualification & Initials Input ---
 function Check-SaveHighScore([double]$elapsedSec) {
     if ($script:Mode -eq "Zen") { return $false }
     if ($script:Mode -eq "Sprint" -and -not $script:Victory) { return $false }
@@ -883,7 +858,6 @@ function Check-SaveHighScore([double]$elapsedSec) {
 
     if (-not $qualifies) { return $false }
 
-    # Prompt 3-letter initials
     Draw-Box 16 14 44 6 ([ConsoleColor]::Yellow) ([ConsoleColor]::DarkBlue) " NEW HIGH SCORE! "
     Write-At 18 16 "Enter 3 initials (A-Z / 0-9) + Enter:" ([ConsoleColor]::White) ([ConsoleColor]::DarkBlue)
     $chars = @('A', 'A', 'A')
@@ -1025,18 +999,17 @@ function Show-GameOverScreen {
     }
 }
 
-# --- Main Game Loop ---
 function Run-Game([string]$mode) {
     while ($true) {
         Init-Game $mode
         $lastDropMs = 0
         $lastTimeSec = -1
+        $action = $null
 
         while (-not $script:GameOver) {
             $dirty = $false
             $nowMs = $script:GameWatch.ElapsedMilliseconds
 
-            # Ultra 2-minute countdown check
             if ($script:Mode -eq "Ultra" -and $nowMs -ge 120000) {
                 $script:Victory = $true
                 $script:GameOver = $true
@@ -1149,7 +1122,6 @@ function Run-Game([string]$mode) {
             }
             if ($script:GameOver) { break }
 
-            # Gravity & Lock Delay
             $dropInterval = [Math]::Max(65, [int](750 * [Math]::Pow(0.84, ($script:Level - 1))))
             $onFloor = Test-Collision $script:CurShape $script:CurX ($script:CurY + 1)
 
@@ -1198,13 +1170,12 @@ function Run-Game([string]$mode) {
     }
 }
 
-# --- Sub-Screens: Mode Select, Settings, High Scores, How To Play ---
 function Show-ModeSelect {
     $modes = @(
-        @{ Name = "Marathon"; Desc = "Classic endless Tetris. Speed increases every 10 lines." },
-        @{ Name = "Sprint";   Desc = "40-Line Time Attack. Clear 40 lines as fast as possible!" },
-        @{ Name = "Ultra";    Desc = "2-Minute Score Attack. Rack up points before time runs out!" },
-        @{ Name = "Zen";      Desc = "Relaxed endless play. No game over—board resets if topped out." },
+        @{ Name = "Marathon"; Desc = "Classic endless mode. Speeds up every 10 lines." },
+        @{ Name = "Sprint";   Desc = "40-Line Time Attack. Clear 40 lines fast!" },
+        @{ Name = "Ultra";    Desc = "2-Min Score Attack. Score big before time's up!" },
+        @{ Name = "Zen";      Desc = "Relaxed play. Board resets if topped out." },
         @{ Name = "Back";     Desc = "Return to the Main Menu." }
     )
     $sel = 0
@@ -1283,7 +1254,6 @@ function Show-SettingsScreen {
             Write-At 11 (4 + $i * 2) $line $fg $bg
         }
 
-        # Live Block Preview
         Write-At 12 20 "Preview:" ([ConsoleColor]::DarkCyan)
         for ($p = 1; $p -le 7; $p++) {
             Draw-Block (22 + ($p - 1) * 3) 20 $p
@@ -1449,7 +1419,6 @@ function Show-HowToPlayScreen {
     Play-SFX "MenuOk"
 }
 
-# --- Homepage / Main Menu (with Animated Falling Mini-Blocks) ---
 function Show-MainMenu {
     $menuItems = @("Play Game", "High Scores", "Settings", "How to Play", "Quit")
     $sel = 0
@@ -1462,15 +1431,14 @@ function Show-MainMenu {
         "  TT    EEEEEE    TT    RR  RR  IIIIII  SSSSS "
     )
     $letterCols = @(
-        [ConsoleColor]::Red,        # T (0..5)
-        [ConsoleColor]::DarkYellow, # E (8..13)
-        [ConsoleColor]::Yellow,     # T (16..21)
-        [ConsoleColor]::Green,      # R (24..29)
-        [ConsoleColor]::Cyan,       # I (32..37)
-        [ConsoleColor]::Magenta     # S (40..45)
+        [ConsoleColor]::Red,
+        [ConsoleColor]::DarkYellow,
+        [ConsoleColor]::Yellow,
+        [ConsoleColor]::Green,
+        [ConsoleColor]::Cyan,
+        [ConsoleColor]::Magenta
     )
 
-    # Background falling particles in side margins (X=2..14 and X=62..73)
     $particles = @()
     for ($i = 0; $i -lt 10; $i++) {
         $px = if ($i -lt 5) { 2 + ($i * 2) } else { 62 + (($i - 5) * 2) }
@@ -1485,7 +1453,6 @@ function Show-MainMenu {
         [Console]::BackgroundColor = [ConsoleColor]::Black
         [Console]::Clear()
 
-        # Colorful TETRIS Banner (centered at X=15, Y=2)
         for ($r = 0; $r -lt $logoLines.Count; $r++) {
             $line = $logoLines[$r]
             for ($L = 0; $L -lt 6; $L++) {
@@ -1558,7 +1525,6 @@ function Show-MainMenu {
     }
 }
 
-# --- Application Entry Point ---
 $origFg = [Console]::ForegroundColor
 $origBg = [Console]::BackgroundColor
 $origCursor = [Console]::CursorVisible
