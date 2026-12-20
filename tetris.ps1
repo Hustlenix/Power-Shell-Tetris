@@ -1,9 +1,3 @@
-# ==============================================================================
-# POWERSHELL TETRIS: ARCADE EDITION
-# Pure PowerShell (Compatible with Windows PowerShell 5.1 & PowerShell 7+)
-# Note: Run in Windows Terminal, PowerShell, or pwsh (Not PowerShell ISE)
-# ==============================================================================
-
 $ErrorActionPreference = 'Stop'
 
 if ([Console]::WindowWidth -lt 76 -or [Console]::WindowHeight -lt 25) {
